@@ -13,6 +13,8 @@ export async function pushText(token: string, to: string, text: string, retryKey
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'X-Line-Retry-Key': retryKey },
     body: JSON.stringify({ to, messages: [{ type: 'text', text }] }),
+    // A hung request would otherwise hold the claims until the Worker is evicted.
+    signal: AbortSignal.timeout(10_000),
   });
   if (res.ok || res.status === 409) return;
   throw new LinePushError(res.status, await res.text().catch(() => ''));

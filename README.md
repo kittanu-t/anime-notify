@@ -160,18 +160,26 @@ npx wrangler tail
 | Name | Kind | Default | Meaning |
 |------|------|---------|---------|
 | `ANILIST_USERNAME` | var | — | AniList user whose `Watching` and `Rewatching` lists are followed. The list must be public. |
-| `LOOKBACK_HOURS` | var | `6` | Episodes that aired longer ago than this are never sent. Stops a flood of old episodes on the first deploy or after downtime. |
-| `DRY_RUN` | var | `false` | `true` logs the message instead of pushing it. |
-| `LINE_CHANNEL_ACCESS_TOKEN` | secret | — | Messaging API channel access token. If missing, the Worker runs in dry-run mode. |
-| `LINE_USER_ID` | secret | — | Who receives the push. If missing, the Worker runs in dry-run mode. |
+| `LOOKBACK_HOURS` | var | `6` | Episodes that aired longer ago than this are never sent. Stops a flood of old episodes on the first deploy or after downtime. Must be more than 0 and at most 720. |
+| `DRY_RUN` | var | `false` | `true` logs the message instead of pushing it. Episodes logged in dry-run count as sent. |
+| `LINE_CHANNEL_ACCESS_TOKEN` | secret | — | Messaging API channel access token. Required unless `DRY_RUN=true`. |
+| `LINE_USER_ID` | secret | — | Who receives the push. Required unless `DRY_RUN=true`. |
+
+The configuration is checked at the start of every run. If anything is missing or invalid
+(for example the placeholder username, `LOOKBACK_HOURS=6h`, or a missing LINE secret), the run
+fails with a clear error before it touches D1, so no episode is marked as sent by mistake.
 
 ## Design notes and limits
 
 - **Why D1, not KV:** preventing duplicates needs an atomic "insert if absent". KV is eventually
   consistent and has no such operation; D1 (SQLite) does.
-- **Delivery is at-least-once in one edge case:** if LINE accepts a push but the Worker sees
-  an error (for example a timeout), the claim is released and the next run sends the episode
-  again. A push that fails outright is retried on the next run.
+- **Failure handling:** a push that fails (or takes longer than 10 seconds) releases its claims,
+  so the next run sends those episodes again. That means a push LINE accepted but the Worker saw
+  as failed can arrive twice. The opposite gap also exists: if the Worker is killed after claiming
+  but before pushing, those episodes stay claimed and are not sent. Fixing that would need a
+  "pending" state with a sweeper; for a personal notifier it is an accepted trade-off.
+- **Long batches:** a LINE text message holds 5000 characters. If more episodes aired than fit,
+  the ones that do not fit are released and sent by the next run.
 - **Latency:** up to about 15 minutes after an episode airs, because of the cron interval.
 - **AniList data:** times come from AniList's `airingSchedule`, which tracks the original
   Japanese TV broadcast. Streaming sites may publish at a different time.

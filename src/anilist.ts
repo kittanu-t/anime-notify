@@ -68,10 +68,13 @@ interface ScheduleRow {
  * Episodes of the given media with `from < airingAt < to` (unix seconds; AniList's
  * greater/lesser filters are exclusive), sorted by air time.
  */
-export async function fetchAiring(mediaIds: number[], from: number, to: number, fetcher: Fetch = fetch): Promise<Episode[]> {
+export const MAX_PAGES = 10;
+
+export async function fetchAiring(mediaIds: number[], from: number, to: number, fetcher: Fetch = fetch,
+  log: (msg: string) => void = console.warn): Promise<Episode[]> {
   if (mediaIds.length === 0) return [];
   const out: Episode[] = [];
-  for (let page = 1; page <= 10; page++) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
     const data = await gql<{ Page: { pageInfo: { hasNextPage: boolean }; airingSchedules: ScheduleRow[] } }>(
       SCHEDULE_QUERY, { ids: mediaIds, from, to, page }, fetcher);
     for (const r of data.Page.airingSchedules) {
@@ -82,6 +85,7 @@ export async function fetchAiring(mediaIds: number[], from: number, to: number, 
       });
     }
     if (!data.Page.pageInfo.hasNextPage) break;
+    if (page === MAX_PAGES) log(`[anime-notify] airing schedule truncated at ${MAX_PAGES * 50} rows`);
   }
   return out.sort((a, b) => a.airingAt - b.airingAt || a.mediaId - b.mediaId);
 }

@@ -23,16 +23,22 @@ describe('formatThaiTime', () => {
 
 describe('buildNotification', () => {
   it('formats a single episode', () => {
-    expect(buildNotification([ep()])).toBe(
-      '📺 New episode is out!\n\n• Show A — EP 3/12\n  Aired Wed 16 Dec 2026, 19:30 (ICT)\n  https://anilist.co/anime/100');
+    expect(buildNotification([ep()])).toEqual({ included: 1, text:
+      '📺 New episode is out!\n\n• Show A — EP 3/12\n  Aired Wed 16 Dec 2026, 19:30 (ICT)\n  https://anilist.co/anime/100' });
   });
   it('counts multiple episodes and omits unknown totals', () => {
-    const text = buildNotification([ep(), ep({ mediaId: 200, title: 'Show B', totalEpisodes: null, episode: 7 })]);
+    const { text } = buildNotification([ep(), ep({ mediaId: 200, title: 'Show B', totalEpisodes: null, episode: 7 })]);
     expect(text.startsWith('📺 2 new episodes are out!')).toBe(true);
     expect(text).toContain('• Show B — EP 7\n');
   });
-  it('stays within the LINE text limit', () => {
-    const many = Array.from({ length: 200 }, (_, i) => ep({ mediaId: i, title: 'X'.repeat(60) }));
-    expect(buildNotification(many).length).toBeLessThanOrEqual(LINE_TEXT_LIMIT);
+  it('keeps only whole episodes within the LINE text limit and reports how many fit', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ep({ mediaId: i, title: `Show ${i} ` + 'X'.repeat(60) }));
+    const { text, included } = buildNotification(many);
+    expect(text.length).toBeLessThanOrEqual(LINE_TEXT_LIMIT);
+    expect(included).toBeGreaterThan(0);
+    expect(included).toBeLessThan(200);
+    expect(text.startsWith(`📺 ${included} new episodes are out!`)).toBe(true);
+    expect(text).toContain(`Show ${included - 1} `);
+    expect(text).not.toContain(`Show ${included} `);
   });
 });
