@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "anime-notify",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "anime-notify",
+      // Replace with the id printed by `npx wrangler d1 create anime-notify` before deploying.
+      // Local development and tests do not need a real id.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // Your AniList username. Its anime list must be public.
+    "ANILIST_USERNAME": "your-anilist-username",
+    // Episodes that aired longer ago than this are never notified.
+    "LOOKBACK_HOURS": "6",
+    // "true" logs the message instead of sending it to LINE.
+    "DRY_RUN": "false"
+  },
+  // Every 15 minutes (UTC). Free plan allows up to 5 cron triggers per account.
+  "triggers": { "crons": ["*/15 * * * *"] }
+  // Secrets (set with `npx wrangler secret put <NAME>`, never commit them):
+  //   LINE_CHANNEL_ACCESS_TOKEN, LINE_USER_ID
+}
