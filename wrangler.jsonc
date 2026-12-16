@@ -11,13 +11,13 @@
       "database_name": "anime-notify",
       // Replace with the id printed by `npx wrangler d1 create anime-notify` before deploying.
       // Local development and tests do not need a real id.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "66d2f5ff-c023-45dc-a86f-9188b3df2ea3",
       "migrations_dir": "migrations"
     }
   ],
   "vars": {
     // Your AniList username. Its anime list must be public.
-    "ANILIST_USERNAME": "your-anilist-username",
+    "ANILIST_USERNAME": "ShoIId",
     // Episodes that aired longer ago than this are never notified.
     "LOOKBACK_HOURS": "6",
     // "true" logs the message instead of sending it to LINE.
