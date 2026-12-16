@@ -1,0 +1,34 @@
+# Fetches newly aired episodes from AniList and posts them to the Worker.
+# This runs on GitHub, not on the Worker, because AniList blocks requests from Cloudflare Workers.
+name: Check for new episodes
+
+on:
+  schedule:
+    - cron: '*/15 * * * *' # UTC; GitHub may start scheduled runs several minutes late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two checks at once (the Worker de-duplicates anyway; this just saves work).
+concurrency:
+  group: notify
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+        env:
+          ANILIST_USERNAME: ${{ vars.ANILIST_USERNAME }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          LOOKBACK_HOURS: ${{ vars.LOOKBACK_HOURS }}
+          NOTIFY_SECRET: ${{ secrets.NOTIFY_SECRET }}

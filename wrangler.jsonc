@@ -16,15 +16,15 @@
     }
   ],
   "vars": {
-    // Your AniList username. Its anime list must be public.
-    "ANILIST_USERNAME": "ShoIId",
-    // Episodes that aired longer ago than this are never notified.
+    // Episodes that aired longer ago than this are never notified (hours, at most 720).
     "LOOKBACK_HOURS": "6",
     // "true" logs the message instead of sending it to LINE.
     "DRY_RUN": "false"
   },
-  // Every 15 minutes (UTC). Free plan allows up to 5 cron triggers per account.
-  "triggers": { "crons": ["*/15 * * * *"] }
+  // No Worker cron: AniList blocks requests from Cloudflare Workers, so the GitHub Actions
+  // workflow (.github/workflows/notify.yml) fetches AniList and posts aired episodes to
+  // POST /notify. The empty list also removes a cron left over from an older deploy.
+  "triggers": { "crons": [] }
   // Secrets (set with `npx wrangler secret put <NAME>`, never commit them):
-  //   LINE_CHANNEL_ACCESS_TOKEN, LINE_USER_ID
+  //   NOTIFY_SECRET, LINE_CHANNEL_ACCESS_TOKEN, LINE_USER_ID
 }

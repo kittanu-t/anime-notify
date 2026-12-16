@@ -1,11 +1,12 @@
-import { fetchAiring, fetchWatchingIds } from './anilist';
+import type { Episode } from './anilist';
 import { buildNotification } from './format';
 import { pushText } from './line';
 import { claimEpisodes, pruneOld, releaseEpisodes } from './store';
 
 export interface Env {
   DB: D1Database;
-  ANILIST_USERNAME: string;
+  /** Shared secret the GitHub Actions job sends as `Authorization: Bearer <secret>`. */
+  NOTIFY_SECRET?: string;
   LINE_CHANNEL_ACCESS_TOKEN?: string;
   LINE_USER_ID?: string;
   /** "true" logs the message instead of pushing it to LINE. */
@@ -15,7 +16,7 @@ export interface Env {
 }
 
 export interface RunResult {
-  watching: number;
+  /** Episodes received that aired inside the lookback window. */
   aired: number;
   /** Episodes notified by this run (sent, or logged in dry-run). */
   notified: number;
@@ -34,43 +35,46 @@ export class ConfigError extends Error {}
 
 /** Rows are pruned after this many hours, so the lookback must stay below it. */
 export const MAX_LOOKBACK_HOURS = 720;
-const PLACEHOLDER_USERNAME = 'your-anilist-username';
+
+export function parseLookbackHours(value: string | undefined): number {
+  const hours = Number(value?.trim() || '6');
+  if (!Number.isFinite(hours) || hours <= 0 || hours > MAX_LOOKBACK_HOURS) {
+    throw new ConfigError(`LOOKBACK_HOURS must be a number of hours between 0 and ${MAX_LOOKBACK_HOURS}, got "${value}"`);
+  }
+  return hours;
+}
 
 /** Validates configuration before anything is claimed, so a bad config never consumes episodes. */
 export function readConfig(env: Env) {
-  const userName = env.ANILIST_USERNAME?.trim();
-  if (!userName || userName === PLACEHOLDER_USERNAME) {
-    throw new ConfigError('ANILIST_USERNAME is not set (edit "vars" in wrangler.jsonc or .dev.vars)');
-  }
-  const raw = env.LOOKBACK_HOURS?.trim() || '6';
-  const lookbackHours = Number(raw);
-  if (!Number.isFinite(lookbackHours) || lookbackHours <= 0 || lookbackHours > MAX_LOOKBACK_HOURS) {
-    throw new ConfigError(`LOOKBACK_HOURS must be a number of hours between 0 and ${MAX_LOOKBACK_HOURS}, got "${env.LOOKBACK_HOURS}"`);
-  }
+  const lookbackSeconds = Math.round(parseLookbackHours(env.LOOKBACK_HOURS) * 3600);
   const dryRun = env.DRY_RUN?.trim().toLowerCase() === 'true';
   if (!dryRun && (!env.LINE_CHANNEL_ACCESS_TOKEN || !env.LINE_USER_ID)) {
     // Fail loudly instead of silently marking episodes as sent without sending them.
     throw new ConfigError('LINE_CHANNEL_ACCESS_TOKEN and LINE_USER_ID must be set, or set DRY_RUN=true');
   }
-  return { userName, lookbackSeconds: Math.round(lookbackHours * 3600), dryRun };
+  return { lookbackSeconds, dryRun };
 }
 
-export async function runNotify(env: Env, deps: Deps = {}): Promise<RunResult> {
+/**
+ * Claims the episodes that aired inside the lookback window and have not been notified yet,
+ * then pushes them as one LINE message. On a failed push the claims are released.
+ */
+export async function notifyAired(env: Env, episodes: Episode[], deps: Deps = {}): Promise<RunResult> {
   const now = deps.now ?? Math.floor(Date.now() / 1000);
   const fetcher = deps.fetcher ?? fetch;
   const log = deps.log ?? console.log;
-  const { userName, lookbackSeconds: lookback, dryRun } = readConfig(env);
+  const { lookbackSeconds, dryRun } = readConfig(env);
 
-  const ids = await fetchWatchingIds(userName, fetcher);
-  // airingAt_lesser is exclusive, so now + 1 includes episodes airing exactly now.
-  const aired = await fetchAiring(ids, now - lookback, now + 1, fetcher, log);
+  // The caller is trusted only to report what aired; the time window is enforced here.
+  const aired = episodes
+    .filter(e => e.airingAt > now - lookbackSeconds && e.airingAt <= now)
+    .sort((a, b) => a.airingAt - b.airingAt || a.mediaId - b.mediaId);
   const claimed = await claimEpisodes(env.DB, aired, now);
   await pruneOld(env.DB, now - MAX_LOOKBACK_HOURS * 3600);
 
-  const base = { watching: ids.length, aired: aired.length };
   if (claimed.length === 0) {
-    log(`[anime-notify] nothing new (watching=${ids.length}, aired in window=${aired.length})`);
-    return { ...base, notified: 0, mode: 'none', message: null };
+    log(`[anime-notify] nothing new (received=${episodes.length}, aired in window=${aired.length})`);
+    return { aired: aired.length, notified: 0, mode: 'none', message: null };
   }
 
   // Episodes that do not fit in one LINE message are released and sent by the next run.
@@ -84,7 +88,7 @@ export async function runNotify(env: Env, deps: Deps = {}): Promise<RunResult> {
 
   if (dryRun) {
     log(`[anime-notify] DRY RUN, would push to LINE:\n${message}`);
-    return { ...base, notified: sent.length, mode: 'dry-run', message };
+    return { aired: aired.length, notified: sent.length, mode: 'dry-run', message };
   }
 
   try {
@@ -98,5 +102,5 @@ export async function runNotify(env: Env, deps: Deps = {}): Promise<RunResult> {
     throw err;
   }
   log(`[anime-notify] pushed ${sent.length} episode(s) to LINE`);
-  return { ...base, notified: sent.length, mode: 'push', message };
+  return { aired: aired.length, notified: sent.length, mode: 'push', message };
 }

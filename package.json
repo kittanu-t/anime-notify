@@ -5,10 +5,11 @@
   "description": "LINE notifications for new anime episodes on your AniList watching list, running on Cloudflare Workers cron.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
-    "dev": "wrangler dev --test-scheduled",
+    "dev": "wrangler dev",
+    "check": "tsx scripts/check.ts",
     "upcoming": "tsx scripts/upcoming.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

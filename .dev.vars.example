@@ -1,6 +1,9 @@
 # Copy to .dev.vars for local development (never commit .dev.vars).
-ANILIST_USERNAME=your-anilist-username
 DRY_RUN=true
+# Shared secret for POST /notify. Use the same value in NOTIFY_SECRET when running `npm run check`.
+NOTIFY_SECRET=local-dev-secret
+# Optional: widen the window to see more episodes in a demo (max 720).
+LOOKBACK_HOURS=168
 # Optional: only needed to push real LINE messages from local dev.
 # LINE_CHANNEL_ACCESS_TOKEN=
 # LINE_USER_ID=
