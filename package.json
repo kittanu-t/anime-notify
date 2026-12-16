@@ -2,7 +2,7 @@
   "name": "anime-notify",
   "version": "0.1.0",
   "private": true,
-  "description": "LINE notifications for new anime episodes on your AniList watching list, running on Cloudflare Workers cron.",
+  "description": "LINE notifications for new anime episodes on your AniList watching list, fetched by GitHub Actions, de-duplicated and sent by a Cloudflare Worker.",
   "type": "module",
   "engines": {
     "node": ">=22"

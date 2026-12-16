@@ -168,6 +168,9 @@ npx wrangler secret put NOTIFY_SECRET        # any long random string, e.g. from
 
 ### 3. GitHub Actions
 
+GitHub runs scheduled workflows only from the default branch, and a fork starts with Actions
+turned off: open the **Actions** tab of your fork and enable workflows first.
+
 In your repository on GitHub, open **Settings → Secrets and variables → Actions**:
 
 - **Secrets:** `NOTIFY_SECRET`, the same value you gave the Worker.
